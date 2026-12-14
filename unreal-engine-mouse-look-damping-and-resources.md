@@ -2,6 +2,12 @@
 
 This note provides a practical starting point for implementing mouse-look damping in Unreal Engine, followed by a wider collection of technical learning resources. The emphasis is on understanding, implementing and testing the feature independently.
 
+## Version and verification status (14 December 2026)
+
+The current stable release is [Unreal Engine 5.9, released 10 December 2026](https://www.unrealengine.com/news/unreal-engine-5-9-is-now-available).
+
+The input setup and direct yaw/pitch calls are supported by Epic's 5.9 documentation: [Create a Player Character With Input Actions](https://dev.epicgames.com/documentation/en-us/unreal-engine/coder-02-create-a-player-character-with-input-actions-in-cplusplus?application_version=5.9), [First-Person Camera, Mesh and Animation](https://dev.epicgames.com/documentation/en-us/unreal-engine/coder-04-adding-a-firstperson-camera-mesh-and-animation?application_version=5.9), and [Input Overview](https://dev.epicgames.com/documentation/en-us/unreal-engine/input-overview-in-unreal-engine?application_version=5.9). The custom exponential filter is an independently derived implementation pattern, not an Epic-provided sample. Neither the Blueprint graph nor the C++ fragment has been run or compiled in 5.9. The Spring Arm and smoothing-modifier API references were located for 5.8 or earlier; their exact 5.9 API pages were not verified. The wider resource catalogue has not been exhaustively checked for 5.9 compatibility.
+
 ## 1. Mouse-look damping: step-by-step
 
 ### Scope and prerequisites
@@ -31,7 +37,7 @@ For an FPS, camera-only lag can cause the displayed crosshair and the gameplay a
 ### Step 2: Establish a baseline
 
 1. Create a disposable test project using the First Person or Third Person template, or duplicate the existing character Blueprint.
-2. Open the player character Blueprint and locate the existing look input event (commonly named IA_Look).
+2. Open the player character Blueprint and locate the existing look input event (commonly named IA_MouseLook or IA_Look; Epic's documented 5.9 First Person template separates IA_MouseLook in IMC_MouseLook from the gamepad IA_Look action in IMC_Default).
 3. Trace its X and Y outputs through the graph. Identify the calls to Add Controller Yaw Input and Add Controller Pitch Input, including any axis inversion or sensitivity modifiers.
 4. In the input mapping context, identify which mapping belongs to the mouse and which belongs to the gamepad. If both feed the same action, separate mouse and stick into distinct actions before implementing the mouse-only filter.
 5. Test an unmodified look input in Play In Editor. Verify horizontal and vertical movement and measure roughly how far the camera turns for a repeatable mouse movement.
@@ -52,7 +58,7 @@ For a third-person camera already attached to a Spring Arm:
 
 For a first-person camera, do not blindly add a long Spring Arm. A zero-length arm can be tested, with collision testing disabled if inappropriate for that camera. Disable Use Pawn Control Rotation on the child camera if it would bypass the arm's rotation, and check inherited rotation settings. Verify the actual shooting trace and crosshair alignment.
 
-Reference: [Spring Arm component API](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Engine/USpringArmComponent) and [Using Spring Arm Components](https://dev.epicgames.com/documentation/en-us/unreal-engine/using-spring-arm-components).
+Reference: [Spring Arm component API](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Engine/GameFramework/USpringArmComponent?application_version=5.8) and [Using Spring Arm Components](https://dev.epicgames.com/documentation/en-us/unreal-engine/using-spring-arm-components).
 
 If this produces the desired behaviour, stop here. If actual aim damping is required, disable rotation lag and proceed.
 
@@ -214,7 +220,7 @@ void AMyCharacter::Tick(float DeltaSeconds)
 }
 ```
 
-Use the existing axis signs and sensitivity if they differ from this example. Explicitly call ResetMouseDamping when opening menus, changing possession or losing mouse capture, as appropriate to the project. Input and controller tick order can introduce an extra frame of delay; if this matters, inspect and control the update ordering rather than compensating with arbitrary multipliers.
+Use the existing axis signs and sensitivity if they differ from this example. Explicitly call ResetMouseDamping when opening menus, changing possession or losing mouse capture, as appropriate to the project. Input and controller tick order can introduce an extra frame of delay; if this matters, inspect and control the update ordering rather than compensating with arbitrary multipliers. See Epic's [5.9 Actor Ticking documentation](https://dev.epicgames.com/documentation/en-us/unreal-engine/actor-ticking-in-unreal-engine?application_version=5.9). The exact controller input consumption order needs to be confirmed in the engine source or with instrumentation; a tick prerequisite alone is not proof that input is consumed in the same frame.
 
 ### Step 7: Test systematically
 
@@ -257,8 +263,8 @@ Use the console command `t.MaxFPS 30`, then 60 and 120 to compare frame caps whe
 
 Enhanced Input also exposes built-in smoothing modifiers. Inspect their implementation and semantics before using them on mouse deltas; not every smoothing method preserves cumulative displacement or is designed for relative mouse motion.
 
-- [UInputModifierSmooth](https://dev.epicgames.com/documentation/unreal-engine/API/Plugins/EnhancedInput/UInputModifierSmooth)
-- [UInputModifierSmoothDelta](https://dev.epicgames.com/documentation/unreal-engine/API/Plugins/EnhancedInput/UInputModifierSmoothDelta)
+- [UInputModifierSmooth](https://dev.epicgames.com/documentation/unreal-engine/API/Plugins/EnhancedInput/UInputModifierSmooth?application_version=5.8)
+- [UInputModifierSmoothDelta](https://dev.epicgames.com/documentation/unreal-engine/API/Plugins/EnhancedInput/UInputModifierSmoothDelta?application_version=5.8)
 - [UInputModifier](https://dev.epicgames.com/documentation/unreal-engine/API/Plugins/EnhancedInput/UInputModifier)
 - [Project Input Settings](https://dev.epicgames.com/documentation/en-us/unreal-engine/input-settings-in-the-unreal-engine-project-settings)
 - [APawn::AddControllerYawInput](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Engine/GameFramework/APawn/AddControllerYawInput)
@@ -391,7 +397,7 @@ Select the documentation version matching the installed engine. Community resour
 
 | Resource | Purpose |
 | --- | --- |
-| [Unreal Engine Source Code Access](https://www.unrealengine.com/ue-on-github) | Inspect actual C++ implementation; requires linked Epic and GitHub accounts |
+| [Unreal Engine Source Code Access](https://www.unrealengine.com/ue-on-github) | Inspect actual C++ implementation; 5.9 onward uses a new source repository without the previous account-linking steps; 5.8 and earlier require linked Epic and GitHub accounts |
 | [RenderDoc Integration](https://dev.epicgames.com/documentation/unreal-engine/using-renderdoc-with-unreal-engine) | Inspect individual rendered frames |
 | [Unreal Insights](https://dev.epicgames.com/documentation/unreal-engine/unreal-insights-in-unreal-engine) | Trace performance |
 | [Blueprint Debugging](https://dev.epicgames.com/documentation/unreal-engine/blueprint-debugging-example-in-unreal-engine) | Breakpoints and execution inspection |
